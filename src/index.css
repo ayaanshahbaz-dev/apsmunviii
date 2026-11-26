@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "DM Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-parchment: #F6F3EB;
+  --color-parchment-deep: #ECE6D8;
+  --color-parchment-border: #E2DAC9;
+  --color-olive: #364620;
+  --color-olive-dark: #222B15;
+  --color-olive-light: #4E6132;
+  --color-olive-soft: #EDF1E6;
+  --color-crimson: #8C2327;
+  --color-crimson-dark: #6D181C;
+  --color-crimson-soft: #FBF0F0;
+  --color-gold: #B89242;
+  --color-gold-dark: #8F6E2A;
+  --color-gold-soft: #FBF6E8;
+  --color-ink: #1C2118;
+  --color-ink-muted: #5E6458;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-parchment);
+    color: var(--color-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, .font-serif {
+    font-family: var(--font-serif);
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums,
+  td,
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFC7B4;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A9A08B;
+}
