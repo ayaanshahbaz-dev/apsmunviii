@@ -1,9 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, History, Save, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Save } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { AttendanceStatus, TeamMember } from '../../types';
+import type { AttendanceStatus, DepartmentName } from '../../types';
 import { StatusBadge } from '../StatusBadge';
 import { downloadCsv } from '../../utils/exportUtils';
+
+const DEPARTMENT_ORDER: DepartmentName[] = [
+  'HR & Outreach',
+  'Finance & Registrations',
+  'Media & IT',
+  'Marketing & Socials',
+  'Logistics & Admin',
+  'Secretariat',
+];
 
 export const AttendanceSection: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
   const {
@@ -15,9 +24,15 @@ export const AttendanceSection: React.FC<{ readOnly?: boolean }> = ({ readOnly =
   } = useApp();
 
   const [selectedDate, setSelectedDate] = useState<string>(latestAttendanceDate);
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('All');
   const [edits, setEdits] = useState<Record<string, AttendanceStatus> | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
-  const [historyMember, setHistoryMember] = useState<TeamMember | null>(null);
+
+  // Recent recorded dates (up to 5 most recent, ascending left-to-right)
+  const historyDates = useMemo(() => {
+    const allDates = Object.keys(attendance).sort();
+    return allDates.slice(-5);
+  }, [attendance]);
 
   const currentRecords = useMemo(() => {
     if (edits) return edits;
@@ -37,15 +52,31 @@ export const AttendanceSection: React.FC<{ readOnly?: boolean }> = ({ readOnly =
     return map;
   }, [consecutiveAbsenceAlerts]);
 
+  // Group members by department
+  const groupedDepartments = useMemo(() => {
+    const order = DEPARTMENT_ORDER.filter(
+      (dept) => selectedDepartment === 'All' || dept === selectedDepartment
+    );
+    return order
+      .map((dept) => ({
+        department: dept,
+        members: teamMembers.filter((m) => m.department === dept),
+      }))
+      .filter((group) => group.members.length > 0);
+  }, [teamMembers, selectedDepartment]);
+
   const stats = useMemo(() => {
-    const vals = Object.values(currentRecords);
+    const visibleMembers = groupedDepartments.flatMap((g) => g.members);
+    const vals = visibleMembers.map((m) =>
+      readOnly ? attendance[selectedDate]?.[m.id] : currentRecords[m.id]
+    );
     return {
-      total: teamMembers.length,
+      total: visibleMembers.length,
       present: vals.filter((v) => v === 'Present').length,
       absent: vals.filter((v) => v === 'Absent').length,
       leave: vals.filter((v) => v === 'Leave').length,
     };
-  }, [currentRecords, teamMembers.length]);
+  }, [groupedDepartments, readOnly, attendance, selectedDate, currentRecords]);
 
   const handleDateChange = (date: string) => {
     setSelectedDate(date);
@@ -61,8 +92,12 @@ export const AttendanceSection: React.FC<{ readOnly?: boolean }> = ({ readOnly =
 
   const handleMarkAllPresent = () => {
     if (readOnly) return;
-    const next: Record<string, AttendanceStatus> = {};
-    for (const m of teamMembers) next[m.id] = 'Present';
+    const next = { ...currentRecords };
+    for (const group of groupedDepartments) {
+      for (const m of group.members) {
+        next[m.id] = 'Present';
+      }
+    }
     setEdits(next);
     setSavedFeedback(false);
   };
@@ -75,242 +110,329 @@ export const AttendanceSection: React.FC<{ readOnly?: boolean }> = ({ readOnly =
     setTimeout(() => setSavedFeedback(false), 2500);
   };
 
-  const memberHistory = useMemo(() => {
-    if (!historyMember) return [];
-    return Object.keys(attendance)
-      .sort()
-      .reverse()
-      .map((date) => ({ date, status: attendance[date]?.[historyMember.id] || null }))
-      .filter((entry) => entry.status !== null);
-  }, [historyMember, attendance]);
-
   const handleExportCsv = () => {
-    const rows = teamMembers.map((m) => {
-      const st = readOnly ? attendance[selectedDate]?.[m.id] || 'Not Recorded' : currentRecords[m.id];
-      const alert = alertMap.get(m.id);
-      return [
-        selectedDate,
-        m.fullName,
-        m.department,
-        m.designation,
-        st,
-        alert ? `${alert.count} Consecutive Absences` : 'Normal',
-      ];
-    });
+    const rows = groupedDepartments.flatMap((g) =>
+      g.members.map((m) => {
+        const st = readOnly
+          ? attendance[selectedDate]?.[m.id] || 'Not Recorded'
+          : currentRecords[m.id];
+        const alert = alertMap.get(m.id);
+        return [
+          selectedDate,
+          m.department,
+          m.fullName,
+          m.designation,
+          st,
+          ...historyDates.map((d) => attendance[d]?.[m.id] || '-'),
+          alert ? `${alert.count} Consecutive Absences` : 'Normal',
+        ];
+      })
+    );
     downloadCsv(
       `apsmun-attendance-${selectedDate}.csv`,
-      ['Date', 'Full Name', 'Department', 'Designation', 'Status', 'Alert'],
+      ['Date', 'Department', 'Full Name', 'Designation', 'Selected Status', ...historyDates, 'Alert'],
       rows
+    );
+  };
+
+  const renderHistoryPill = (status: AttendanceStatus | undefined, date: string) => {
+    if (!status) {
+      return (
+        <span
+          title={`${date}: Not recorded`}
+          className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#F3EFE6] text-[11px] font-mono text-[#9A9484]"
+        >
+          –
+        </span>
+      );
+    }
+    const style =
+      status === 'Present'
+        ? 'bg-[#EDF1E6] text-[#364620] border-[#364620]/25'
+        : status === 'Absent'
+          ? 'bg-[#FBF0F0] text-[#8C2327] border-[#8C2327]/30'
+          : 'bg-[#FBF6E8] text-[#8F6E2A] border-[#B89242]/35';
+    const letter = status === 'Present' ? 'P' : status === 'Absent' ? 'A' : 'L';
+    return (
+      <span
+        title={`${date}: ${status}`}
+        className={`inline-flex items-center justify-center w-6 h-6 rounded-md border text-[11px] font-mono font-semibold ${style}`}
+      >
+        {letter}
+      </span>
     );
   };
 
   return (
     <div className="space-y-4">
-      {/* Compact Red Alert Bar */}
+      {/* Consecutive Absence Alert Bar */}
       {consecutiveAbsenceAlerts.length > 0 && (
-        <div className="rounded-xl bg-[#FBECEC] border border-[#821D20]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#821D20]">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>3+ Consecutive Absences:</span>
-            <div className="flex flex-wrap gap-1.5">
-              {consecutiveAbsenceAlerts.map((alert) => (
-                <button
-                  key={alert.member.id}
-                  onClick={() => setHistoryMember(alert.member)}
-                  className="px-2.5 py-0.5 rounded-full bg-white border border-[#821D20]/30 hover:bg-[#821D20] hover:text-white transition-colors cursor-pointer"
-                >
-                  {alert.member.fullName} ({alert.consecutiveAbsences}d)
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="rounded-xl bg-[#FBF0F0] border border-[#8C2327]/30 px-4 py-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#8C2327]">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>3+ Consecutive Absences:</span>
+          {consecutiveAbsenceAlerts.map((alert) => (
+            <button
+              key={alert.member.id}
+              onClick={() => setSelectedDepartment(alert.member.department)}
+              className="px-2.5 py-0.5 rounded-full bg-white border border-[#8C2327]/30 hover:bg-[#8C2327] hover:text-white transition-colors cursor-pointer"
+            >
+              {alert.member.fullName} ({alert.member.department} · {alert.consecutiveAbsences}d)
+            </button>
+          ))}
         </div>
       )}
 
-      {/* Clean 4 Stat Numbers */}
+      {/* 4 Clean Stat Numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-[#DFD5BE] px-4 py-3">
-          <div className="text-xs text-[#555C4C]">Total</div>
-          <div className="font-serif text-2xl font-bold text-[#1E2317]">{stats.total}</div>
+        <div className="bg-white rounded-xl border border-[#E2DAC9] px-4 py-3">
+          <div className="text-xs text-[#5E6458]">Total</div>
+          <div className="font-serif text-2xl font-bold text-[#1C2118] tabular-nums">
+            {stats.total}
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-[#DFD5BE] px-4 py-3">
-          <div className="text-xs text-[#465426]">Present</div>
-          <div className="font-serif text-2xl font-bold text-[#323D1A]">{stats.present}</div>
+        <div className="bg-white rounded-xl border border-[#E2DAC9] px-4 py-3">
+          <div className="text-xs text-[#364620]">Present</div>
+          <div className="font-serif text-2xl font-bold text-[#364620] tabular-nums">
+            {stats.present}
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-[#DFD5BE] px-4 py-3">
-          <div className="text-xs text-[#821D20]">Absent</div>
-          <div className="font-serif text-2xl font-bold text-[#821D20]">{stats.absent}</div>
+        <div className="bg-white rounded-xl border border-[#E2DAC9] px-4 py-3">
+          <div className="text-xs text-[#8C2327]">Absent</div>
+          <div className="font-serif text-2xl font-bold text-[#8C2327] tabular-nums">
+            {stats.absent}
+          </div>
         </div>
-        <div className="bg-white rounded-xl border border-[#DFD5BE] px-4 py-3">
-          <div className="text-xs text-[#8E6D2A]">Leave</div>
-          <div className="font-serif text-2xl font-bold text-[#8E6D2A]">{stats.leave}</div>
+        <div className="bg-white rounded-xl border border-[#E2DAC9] px-4 py-3">
+          <div className="text-xs text-[#8F6E2A]">Leave</div>
+          <div className="font-serif text-2xl font-bold text-[#8F6E2A] tabular-nums">
+            {stats.leave}
+          </div>
         </div>
       </div>
 
-      {/* Table Card */}
-      <div className="bg-white rounded-2xl border border-[#DFD5BE] overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-[#EFE7D4] flex flex-wrap items-center justify-between gap-3">
+      {/* Controls Bar: Department Filter + Date + Save/Export */}
+      <div className="bg-white rounded-2xl border border-[#E2DAC9] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={selectedDepartment}
+            onChange={(e) => setSelectedDepartment(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-[#D8CEB6] bg-[#FAF8F3] text-sm font-semibold text-[#1C2118]"
+          >
+            <option value="All">All Departments</option>
+            {DEPARTMENT_ORDER.map((dept) => (
+              <option key={dept} value={dept}>
+                {dept}
+              </option>
+            ))}
+          </select>
+
           <input
             type="date"
             value={selectedDate}
             onChange={(e) => handleDateChange(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-[#D8CEB6] bg-[#FCF9F2] text-sm font-medium text-[#1E2317]"
+            className="px-3 py-1.5 rounded-lg border border-[#D8CEB6] bg-[#FAF8F3] text-sm font-medium text-[#1C2118]"
           />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DFD5BE] bg-white hover:bg-[#F8F4EA] text-xs font-semibold text-[#3C4233] cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
-            </button>
-            {!readOnly && (
-              <>
-                <button
-                  onClick={handleMarkAllPresent}
-                  className="px-3 py-1.5 rounded-lg border border-[#DFD5BE] bg-[#FCF9F2] hover:bg-[#EFE7D4] text-xs font-semibold text-[#3C4233] cursor-pointer"
-                >
-                  All Present
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#465426] hover:bg-[#323D1A] text-white text-xs font-semibold cursor-pointer"
-                >
-                  {savedFeedback ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Saved
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      Save
-                    </>
-                  )}
-                </button>
-              </>
-            )}
-          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[#FCF9F2] border-b border-[#E7DEC9] text-xs font-semibold text-[#555C4C]">
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">History</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EFE7D4] text-sm">
-              {teamMembers.map((member) => {
-                const alert = alertMap.get(member.id);
-                const status = readOnly
-                  ? attendance[selectedDate]?.[member.id]
-                  : currentRecords[member.id];
-
-                return (
-                  <tr
-                    key={member.id}
-                    className={alert ? 'bg-[#FBECEC]/75' : 'hover:bg-[#FCF9F2]/60'}
-                  >
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`font-semibold ${
-                            alert ? 'text-[#821D20]' : 'text-[#1E2317]'
-                          }`}
-                        >
-                          {member.fullName}
-                        </span>
-                        {alert && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#821D20] text-white text-[10px] font-bold">
-                            {alert.count}d Absent
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-xs text-[#555C4C]">{member.department}</td>
-                    <td className="py-3 px-4">
-                      {readOnly ? (
-                        status ? (
-                          <StatusBadge status={status} />
-                        ) : (
-                          <span className="text-xs text-[#7A8070]">—</span>
-                        )
-                      ) : (
-                        <div className="inline-flex rounded-lg border border-[#DFD5BE] bg-[#F8F4EA] p-0.5 gap-0.5">
-                          {(['Present', 'Absent', 'Leave'] as AttendanceStatus[]).map((option) => {
-                            const active = status === option;
-                            const activeStyle =
-                              option === 'Present'
-                                ? 'bg-[#465426] text-white'
-                                : option === 'Absent'
-                                  ? 'bg-[#821D20] text-white'
-                                  : 'bg-[#B38C3D] text-white';
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                onClick={() => handleStatusChange(member.id, option)}
-                                className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                                  active ? activeStyle : 'text-[#555C4C] hover:bg-white'
-                                }`}
-                              >
-                                {option}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => setHistoryMember(member)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#DFD5BE] bg-white hover:bg-[#F8F4EA] text-xs font-medium text-[#3C4233] cursor-pointer"
-                      >
-                        <History className="w-3.5 h-3.5" />
-                        History
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2DAC9] bg-white hover:bg-[#FAF8F3] text-xs font-semibold text-[#3C4233] cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+          {!readOnly && (
+            <>
+              <button
+                onClick={handleMarkAllPresent}
+                className="px-3 py-1.5 rounded-lg border border-[#E2DAC9] bg-[#FAF8F3] hover:bg-[#ECE6D8] text-xs font-semibold text-[#3C4233] cursor-pointer"
+              >
+                All Present
+              </button>
+              <button
+                onClick={handleSave}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-xs font-semibold cursor-pointer"
+              >
+                {savedFeedback ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    Save
+                  </>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* History Modal */}
-      {historyMember && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#DFD5BE] shadow-xl max-w-md w-full overflow-hidden">
-            <div className="px-5 py-4 bg-[#FCF9F2] border-b border-[#E7DEC9] flex items-center justify-between">
-              <h3 className="font-serif text-xl font-bold text-[#1E2317]">
-                {historyMember.fullName}
-              </h3>
-              <button
-                onClick={() => setHistoryMember(null)}
-                className="p-1 rounded-lg text-[#555C4C] hover:bg-[#EFE7D4] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 max-h-[65vh] overflow-y-auto">
-              <div className="border border-[#E7DEC9] rounded-xl divide-y divide-[#EFE7D4]">
-                {memberHistory.map((h) => (
-                  <div key={h.date} className="px-4 py-2.5 flex items-center justify-between text-xs">
-                    <span className="font-mono text-[#1E2317]">{h.date}</span>
-                    <StatusBadge status={h.status!} />
-                  </div>
-                ))}
+      {/* Department-Grouped Attendance + Inline History */}
+      <div className="space-y-4">
+        {groupedDepartments.map(({ department, members }) => {
+          const deptPresent = members.filter((m) =>
+            (readOnly ? attendance[selectedDate]?.[m.id] : currentRecords[m.id]) === 'Present'
+          ).length;
+
+          return (
+            <div
+              key={department}
+              className="bg-white rounded-2xl border border-[#E2DAC9] overflow-hidden"
+            >
+              {/* Department Header */}
+              <div className="px-4 py-3 bg-[#FAF8F3] border-b border-[#E6DFCF] flex items-center justify-between gap-2">
+                <h3 className="font-serif text-base font-semibold text-[#1C2118]">{department}</h3>
+                <span className="font-mono text-xs text-[#5E6458] tabular-nums">
+                  {deptPresent}/{members.length} present
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#EFE9DC] text-[11px] font-semibold text-[#6F7568]">
+                      <th className="py-2.5 px-4">Member</th>
+                      <th className="py-2.5 px-4">
+                        Mark ({selectedDate})
+                      </th>
+                      <th className="py-2.5 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {historyDates.map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => handleDateChange(d)}
+                              title={`Switch to ${d}`}
+                              className={`w-6 text-center font-mono text-[10px] cursor-pointer rounded py-0.5 ${
+                                d === selectedDate
+                                  ? 'bg-[#222B15] text-white font-bold'
+                                  : 'hover:bg-[#ECE6D8] text-[#5E6458]'
+                              }`}
+                            >
+                              {d.slice(8)}
+                            </button>
+                          ))}
+                        </div>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0EAE0] text-sm">
+                    {members.map((member) => {
+                      const alert = alertMap.get(member.id);
+                      const status = readOnly
+                        ? attendance[selectedDate]?.[member.id]
+                        : currentRecords[member.id];
+
+                      return (
+                        <tr
+                          key={member.id}
+                          className={alert ? 'bg-[#FBF0F0]/75' : 'hover:bg-[#FAF8F3]/60'}
+                        >
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`font-semibold ${
+                                  alert ? 'text-[#8C2327]' : 'text-[#1C2118]'
+                                }`}
+                              >
+                                {member.fullName}
+                              </span>
+                              {alert && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#8C2327] text-white text-[10px] font-bold">
+                                  {alert.count}d Absent
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-[#6F7568]">{member.designation}</div>
+                          </td>
+
+                          <td className="py-3 px-4">
+                            {readOnly ? (
+                              status ? (
+                                <StatusBadge status={status} />
+                              ) : (
+                                <span className="text-xs text-[#8C8470]">—</span>
+                              )
+                            ) : (
+                              <div className="inline-flex rounded-lg border border-[#E2DAC9] bg-[#F6F3EB] p-0.5 gap-0.5">
+                                {(['Present', 'Absent', 'Leave'] as AttendanceStatus[]).map(
+                                  (option) => {
+                                    const active = status === option;
+                                    const activeStyle =
+                                      option === 'Present'
+                                        ? 'bg-[#364620] text-white'
+                                        : option === 'Absent'
+                                          ? 'bg-[#8C2327] text-white'
+                                          : 'bg-[#B89242] text-white';
+                                    return (
+                                      <button
+                                        key={option}
+                                        type="button"
+                                        onClick={() => handleStatusChange(member.id, option)}
+                                        className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                          active ? activeStyle : 'text-[#5E6458] hover:bg-white'
+                                        }`}
+                                      >
+                                        {option}
+                                      </button>
+                                    );
+                                  }
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {historyDates.map((d) => (
+                                <React.Fragment key={d}>
+                                  {renderHistoryPill(
+                                    d === selectedDate && !readOnly
+                                      ? status
+                                      : attendance[d]?.[member.id],
+                                    d
+                                  )}
+                                </React.Fragment>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          );
+        })}
+      </div>
+
+      {/* Compact History Legend */}
+      <div className="flex flex-wrap items-center justify-end gap-4 text-[11px] text-[#6F7568] px-1">
+        <span>Recent history (click any day number to edit):</span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-[#EDF1E6] text-[#364620] font-mono font-bold text-[10px]">
+            P
+          </span>
+          Present
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-[#FBF0F0] text-[#8C2327] font-mono font-bold text-[10px]">
+            A
+          </span>
+          Absent
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-[#FBF6E8] text-[#8F6E2A] font-mono font-bold text-[10px]">
+            L
+          </span>
+          Leave
+        </span>
+      </div>
     </div>
   );
 };
