@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getHomeRouteForRole } from '../components/ProtectedRoute';
@@ -12,8 +12,15 @@ const PORTAL_LABELS: Record<string, string> = {
   dept: 'Department Director',
 };
 
+interface LocationState {
+  from?: string;
+  deptName?: string;
+}
+
 export const RoleLoginPage: React.FC = () => {
   const { role: portalParam } = useParams<{ role?: string }>();
+  const location = useLocation();
+  const state = (location.state as LocationState | null) ?? null;
   const { currentUser, login } = useApp();
   const navigate = useNavigate();
 
@@ -22,7 +29,8 @@ export const RoleLoginPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const portalTitle = (portalParam && PORTAL_LABELS[portalParam]) || 'Internal Portal';
+  const portalTitle =
+    state?.deptName || (portalParam && PORTAL_LABELS[portalParam]) || 'Internal Portal';
 
   useEffect(() => {
     if (currentUser) {
@@ -39,7 +47,11 @@ export const RoleLoginPage: React.FC = () => {
     setSubmitting(false);
 
     if (result.ok && result.user) {
-      navigate(getHomeRouteForRole(result.user.role, result.user.department), { replace: true });
+      if (state?.from && result.user.role === 'dgi') {
+        navigate(state.from, { replace: true });
+      } else {
+        navigate(getHomeRouteForRole(result.user.role, result.user.department), { replace: true });
+      }
     } else {
       setError(result.error || 'Invalid username or password.');
     }
@@ -105,7 +117,7 @@ export const RoleLoginPage: React.FC = () => {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. dgi.admin, dir.media, hr.outreach"
+                placeholder="e.g. dgi.admin, dir.media, dir.admin"
                 autoComplete="username"
                 className="w-full px-3 py-2 rounded border border-[#D8CEB6] bg-white text-sm font-mono focus:outline-none focus:border-[#364620]"
                 required

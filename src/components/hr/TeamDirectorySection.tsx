@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Upload, UserPlus, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { ALL_UNITS, type UnitName } from '../../types';
+import { ALL_UNITS, SIXTH_DEPARTMENT_NAME, type UnitName } from '../../types';
 
 function normalizeUnit(raw: string): UnitName | null {
   const cleaned = raw.trim().toLowerCase();
@@ -15,6 +15,9 @@ function normalizeUnit(raw: string): UnitName | null {
   if (cleaned.includes('hr') || cleaned.includes('outreach')) return 'HR & Outreach';
   if (cleaned.includes('fin') || cleaned.includes('reg')) return 'Finance & Registrations';
   if (cleaned.includes('log') || cleaned.includes('sec')) return 'Logistics & Security';
+  if (cleaned.includes('admin') || cleaned.includes('oper') || cleaned.includes('decor') || cleaned.includes('pub')) {
+    return SIXTH_DEPARTMENT_NAME;
+  }
   return null;
 }
 

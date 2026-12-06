@@ -116,7 +116,7 @@ export const CommandPortal: React.FC = () => {
       `*Unit Breakdown:*`,
       deptLines,
       ``,
-      `*Daily Reports (${submittedReportCount}/5):*`,
+      `*Daily Reports (${submittedReportCount}/6):*`,
       reportLines,
     ].join('\n');
 
@@ -139,8 +139,8 @@ export const CommandPortal: React.FC = () => {
       id: 'reports',
       label: 'Daily Reports',
       icon: <FileText className="w-4 h-4" />,
-      badge: `${submittedReportCount}/5`,
-      badgeVariant: submittedReportCount === 5 ? 'olive' : 'gold',
+      badge: `${submittedReportCount}/6`,
+      badgeVariant: submittedReportCount === 6 ? 'olive' : 'gold',
     },
     {
       id: 'attendance',
@@ -226,7 +226,7 @@ export const CommandPortal: React.FC = () => {
           <div className="bg-white border border-[#E2DAC9] rounded-md px-3.5 py-2.5">
             <div className="text-[11px] text-[#5E6458]">Reports Submitted</div>
             <div className="font-mono text-xl font-semibold text-[#1C2118] tabular-nums">
-              {submittedReportCount} / 5
+              {submittedReportCount} / 6
             </div>
           </div>
           <div className="bg-white border border-[#E2DAC9] rounded-md px-3.5 py-2.5">
@@ -245,7 +245,7 @@ export const CommandPortal: React.FC = () => {
             </span>
             <span className="text-[11px] font-mono text-[#5E6458]">{selectedDate}</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {reportsForDate.map(({ dept, report }) => (
               <div
                 key={dept}

@@ -116,7 +116,7 @@ export const AttendanceSection: React.FC<AttendanceSectionProps> = ({
             onChange={(e) => setSelectedUnit(e.target.value)}
             className="px-3 py-1.5 rounded border border-[#E2DAC9] bg-white text-xs text-[#1C2118]"
           >
-            <option value="All">All 6 Units</option>
+            <option value="All">All 7 Units (Council + 6 Depts)</option>
             {ALL_UNITS.map((unit) => (
               <option key={unit} value={unit}>
                 {unit}
@@ -252,11 +252,10 @@ export const AttendanceSection: React.FC<AttendanceSectionProps> = ({
                                   key={opt}
                                   disabled={readOnly || busyId === m.id}
                                   onClick={() => void handleMark(m.id, unit, opt)}
-                                  className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
-                                    active
+                                  className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${active
                                       ? activeClass
                                       : 'bg-white text-[#5E6458] border-[#E2DAC9] hover:border-[#1C2118]'
-                                  } ${readOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                                    } ${readOnly ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                                 >
                                   {opt}
                                 </button>

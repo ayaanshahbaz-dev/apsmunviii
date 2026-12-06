@@ -33,7 +33,8 @@ create table if not exists public.profiles (
       'Marketing & Socials',
       'HR & Outreach',
       'Finance & Registrations',
-      'Logistics & Security'
+      'Logistics & Security',
+      'Admin & Operations'
     )
   ),
   created_at timestamptz not null default now()
@@ -51,7 +52,8 @@ create table if not exists public.members (
       'Marketing & Socials',
       'HR & Outreach',
       'Finance & Registrations',
-      'Logistics & Security'
+      'Logistics & Security',
+      'Admin & Operations'
     )
   ),
   phone text not null default '',
@@ -71,7 +73,8 @@ create table if not exists public.daily_reports (
       'Marketing & Socials',
       'HR & Outreach',
       'Finance & Registrations',
-      'Logistics & Security'
+      'Logistics & Security',
+      'Admin & Operations'
     )
   ),
   report_date date not null default public.pkt_today(),
@@ -96,7 +99,8 @@ create table if not exists public.attendance_records (
       'Marketing & Socials',
       'HR & Outreach',
       'Finance & Registrations',
-      'Logistics & Security'
+      'Logistics & Security',
+      'Admin & Operations'
     )
   ),
   attendance_date date not null default public.pkt_today(),
@@ -638,7 +642,8 @@ declare
     {"username": "dir.marketing", "password": "apsmun-mkt-2026",     "display_name": "Director Marketing & Socials", "role": "director",  "department": "Marketing & Socials"},
     {"username": "dir.hr",        "password": "apsmun-dirhr-2026",   "display_name": "Directorate HR & Outreach",    "role": "director",  "department": "HR & Outreach"},
     {"username": "dir.finance",   "password": "apsmun-dirfin-2026",  "display_name": "Directorate Finance & Reg",    "role": "director",  "department": "Finance & Registrations"},
-    {"username": "dir.logistics", "password": "apsmun-log-2026",     "display_name": "Director Logistics & Security","role": "director",  "department": "Logistics & Security"}
+    {"username": "dir.logistics", "password": "apsmun-log-2026",     "display_name": "Director Logistics & Security","role": "director",  "department": "Logistics & Security"},
+    {"username": "dir.admin",     "password": "apsmun-admin-2026",   "display_name": "Director Admin & Operations",  "role": "director",  "department": "Admin & Operations"}
   ]'::jsonb;
   v_item jsonb;
   v_uid uuid;

@@ -1,11 +1,18 @@
 export type UserRole = 'dgi' | 'president' | 'vp' | 'hr' | 'finance' | 'director';
 
+/**
+ * Single source of truth for the 6th Directorate department name.
+ * Rename here (and in Supabase CHECK constraints) to update across the UI.
+ */
+export const SIXTH_DEPARTMENT_NAME = 'Admin & Operations' as const;
+
 export type DepartmentName =
   | 'Media & IT'
   | 'Marketing & Socials'
   | 'HR & Outreach'
   | 'Finance & Registrations'
-  | 'Logistics & Security';
+  | 'Logistics & Security'
+  | typeof SIXTH_DEPARTMENT_NAME;
 
 export type UnitName = 'Executive Council' | DepartmentName;
 
@@ -16,6 +23,7 @@ export const ALL_UNITS: UnitName[] = [
   'HR & Outreach',
   'Finance & Registrations',
   'Logistics & Security',
+  SIXTH_DEPARTMENT_NAME,
 ];
 
 export const REPORTING_DEPARTMENTS: DepartmentName[] = [
@@ -24,9 +32,16 @@ export const REPORTING_DEPARTMENTS: DepartmentName[] = [
   'HR & Outreach',
   'Finance & Registrations',
   'Logistics & Security',
+  SIXTH_DEPARTMENT_NAME,
 ];
 
-export type DepartmentSlug = 'media' | 'marketing' | 'hr' | 'finance' | 'logistics';
+export type DepartmentSlug =
+  | 'media'
+  | 'marketing'
+  | 'hr'
+  | 'finance'
+  | 'logistics'
+  | 'admin';
 
 export const DEPT_SLUG_TO_NAME: Record<DepartmentSlug, DepartmentName> = {
   media: 'Media & IT',
@@ -34,6 +49,7 @@ export const DEPT_SLUG_TO_NAME: Record<DepartmentSlug, DepartmentName> = {
   hr: 'HR & Outreach',
   finance: 'Finance & Registrations',
   logistics: 'Logistics & Security',
+  admin: SIXTH_DEPARTMENT_NAME,
 };
 
 export const DEPT_NAME_TO_SLUG: Record<DepartmentName, DepartmentSlug> = {
@@ -42,7 +58,54 @@ export const DEPT_NAME_TO_SLUG: Record<DepartmentName, DepartmentSlug> = {
   'HR & Outreach': 'hr',
   'Finance & Registrations': 'finance',
   'Logistics & Security': 'logistics',
+  [SIXTH_DEPARTMENT_NAME]: 'admin',
 };
+
+export interface DepartmentMeta {
+  slug: DepartmentSlug;
+  name: DepartmentName;
+  username: string;
+  scope: string;
+}
+
+export const DEPARTMENT_DIRECTORY: DepartmentMeta[] = [
+  {
+    slug: 'media',
+    name: 'Media & IT',
+    username: 'dir.media',
+    scope: 'Photography, videography, reels, graphic design, live AV/screens & portal support.',
+  },
+  {
+    slug: 'marketing',
+    name: 'Marketing & Socials',
+    username: 'dir.marketing',
+    scope: 'Instagram/social campaigns, delegate promotions & campus outreach.',
+  },
+  {
+    slug: 'hr',
+    name: 'HR & Outreach',
+    username: 'dir.hr',
+    scope: 'Council attendance, discipline, ambassador outreach & resource allocation.',
+  },
+  {
+    slug: 'finance',
+    name: 'Finance & Registrations',
+    username: 'dir.finance',
+    scope: 'Delegate verification, fee receipts, registration IDs & budget.',
+  },
+  {
+    slug: 'logistics',
+    name: 'Logistics & Security',
+    username: 'dir.logistics',
+    scope: 'Committee room setups, placards, printing, hall security & VIP protocol.',
+  },
+  {
+    slug: 'admin',
+    name: SIXTH_DEPARTMENT_NAME,
+    username: 'dir.admin',
+    scope: 'Internal coordination, venue management, stationery & general operations.',
+  },
+];
 
 export interface AuthUser {
   id: string;
