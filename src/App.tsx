@@ -3,7 +3,8 @@ import { AppProvider } from './context/AppContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PortalHub } from './pages/PortalHub';
 import { RoleLoginPage } from './pages/RoleLoginPage';
-import { DGIPanel } from './pages/DGIPanel';
+import { CommandPortal } from './pages/CommandPortal';
+import { DepartmentPortal } from './pages/DepartmentPortal';
 import { HRPanel } from './pages/HRPanel';
 import { FinancePanel } from './pages/FinancePanel';
 import { PublicRegistrationPage } from './pages/PublicRegistrationPage';
@@ -17,32 +18,46 @@ export function App() {
           <Route path="/" element={<PortalHub />} />
           <Route path="/register" element={<PublicRegistrationPage />} />
 
-          {/* Dedicated Role Login Pages */}
-          <Route path="/login/dgi" element={<RoleLoginPage role="dgi" />} />
-          <Route path="/login/hr" element={<RoleLoginPage role="hr" />} />
-          <Route path="/login/finance" element={<RoleLoginPage role="finance" />} />
+          {/* Login Routes */}
+          <Route path="/login" element={<RoleLoginPage />} />
+          <Route path="/login/:role" element={<RoleLoginPage />} />
 
-          {/* Protected Internal Panels */}
+          {/* Executive Command Portal */}
           <Route
-            path="/dgi"
+            path="/command"
             element={
-              <ProtectedRoute allowedRole="dgi">
-                <DGIPanel />
+              <ProtectedRoute allowedRoles={['dgi', 'president', 'vp']}>
+                <CommandPortal />
               </ProtectedRoute>
             }
           />
+          <Route path="/dgi" element={<Navigate to="/command" replace />} />
+
+          {/* Department Director Portals */}
+          <Route
+            path="/dept/:slug"
+            element={
+              <ProtectedRoute allowedRoles={['director', 'hr', 'finance', 'dgi']}>
+                <DepartmentPortal />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* HR & Outreach Master Portal */}
           <Route
             path="/hr"
             element={
-              <ProtectedRoute allowedRole="hr">
+              <ProtectedRoute allowedRoles={['hr', 'dgi']}>
                 <HRPanel />
               </ProtectedRoute>
             }
           />
+
+          {/* Finance & Registrations Portal */}
           <Route
             path="/finance"
             element={
-              <ProtectedRoute allowedRole="finance">
+              <ProtectedRoute allowedRoles={['finance', 'dgi']}>
                 <FinancePanel />
               </ProtectedRoute>
             }

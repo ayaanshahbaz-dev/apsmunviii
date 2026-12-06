@@ -1,142 +1,114 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Users, Landmark, FileCheck2, ArrowRight } from 'lucide-react';
+import { Shield, Users, Landmark, FileCheck2, Building2, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getHomeRouteForRole } from '../components/ProtectedRoute';
 
 export const PortalHub: React.FC = () => {
-  const { currentUser, teamMembers, registrations, consecutiveAbsenceAlerts } = useApp();
-
-  const pendingCount = registrations.filter((r) => r.status === 'Pending').length;
+  const { currentUser } = useApp();
 
   const portals = [
     {
-      title: 'DGI Admin',
-      description: 'View attendance stats, registration stats, alerts and recent activity.',
-      cta: currentUser?.role === 'dgi' ? 'Open DGI Admin' : 'DGI Sign in',
-      meta:
-        consecutiveAbsenceAlerts.length > 0
-          ? `${consecutiveAbsenceAlerts.length} active alert`
-          : 'All clear',
-      metaStyle:
-        consecutiveAbsenceAlerts.length > 0
-          ? 'bg-[#FBF0F0] text-[#8C2327]'
-          : 'bg-[#EDF1E6] text-[#364620]',
-      accentTop: 'border-t-[#B89242]',
-      iconBg: 'bg-[#FBF6E8] text-[#8F6E2A]',
-      to: currentUser?.role === 'dgi' ? '/dgi' : '/login/dgi',
+      title: 'Executive Command',
+      meta: 'DGI · President · VP',
+      to:
+        currentUser && ['dgi', 'president', 'vp'].includes(currentUser.role)
+          ? '/command'
+          : '/login/command',
       icon: Shield,
+      borderAccent: 'border-t-2 border-t-[#B89242]',
+    },
+    {
+      title: 'Department Director',
+      meta: '5 Directorate Units',
+      to:
+        currentUser?.role === 'director'
+          ? getHomeRouteForRole(currentUser.role, currentUser.department)
+          : '/login/dept',
+      icon: Building2,
+      borderAccent: 'border-t-2 border-t-[#364620]',
     },
     {
       title: 'HR & Outreach',
-      description: 'Mark daily attendance, manage team records, school outreach and resources.',
-      cta: currentUser?.role === 'hr' ? 'Open HR & Outreach' : 'HR Sign in',
-      meta: `${teamMembers.length} team members`,
-      metaStyle: 'bg-[#EDF1E6] text-[#364620]',
-      accentTop: 'border-t-[#364620]',
-      iconBg: 'bg-[#EDF1E6] text-[#364620]',
+      meta: 'Master Attendance · Roster',
       to: currentUser?.role === 'hr' ? '/hr' : '/login/hr',
       icon: Users,
+      borderAccent: 'border-t-2 border-t-[#364620]',
     },
     {
       title: 'Finance & Registrations',
-      description: 'Review APS NMC student cards, approve delegates and issue MUN8 IDs.',
-      cta: currentUser?.role === 'finance' ? 'Open Finance Panel' : 'Finance Sign in',
-      meta: `${pendingCount} pending review`,
-      metaStyle: 'bg-[#FBF6E8] text-[#8F6E2A]',
-      accentTop: 'border-t-[#8C2327]',
-      iconBg: 'bg-[#FBF0F0] text-[#8C2327]',
+      meta: 'Delegate Verification · Fees',
       to: currentUser?.role === 'finance' ? '/finance' : '/login/finance',
       icon: Landmark,
+      borderAccent: 'border-t-2 border-t-[#8C2327]',
     },
     {
       title: 'Student Registration',
-      description: 'Public form for APS NMC students to register and upload their student card.',
-      cta: 'Open Registration Form',
-      meta: 'No login required',
-      metaStyle: 'bg-[#F1ECE0] text-[#5E6458]',
-      accentTop: 'border-t-[#222B15]',
-      iconBg: 'bg-[#EFEADE] text-[#222B15]',
+      meta: 'Public Form · Status Check',
       to: '/register',
       icon: FileCheck2,
+      borderAccent: 'border-t-2 border-t-[#222B15]',
     },
   ];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F3EB]">
-      {/* Slim Executive Header */}
       <header className="bg-[#222B15] text-white border-b border-[#B89242]/40">
         <div className="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <img
               src="/apsmun-logo.png"
               alt="APS MUN VIII"
-              className="w-10 h-10 rounded-lg object-cover ring-1 ring-[#C9A457]/50"
+              className="w-9 h-9 rounded object-cover ring-1 ring-[#C9A457]/50"
             />
-            <div className="leading-tight">
-              <div className="font-serif text-lg font-semibold text-white">
-                APS MUN <span className="text-[#DEC07A]">VIII</span>
-              </div>
-              <div className="text-xs text-[#C5CCB8]">Internal Management System</div>
+            <div className="font-serif text-base font-semibold text-white">
+              APS MUN <span className="text-[#DEC07A]">VIII</span>
             </div>
           </div>
 
-          <span className="px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-[#DEC07A]">
-            APS NMC · Demo
-          </span>
+          <div className="flex items-center gap-3">
+            {currentUser ? (
+              <Link
+                to={getHomeRouteForRole(currentUser.role, currentUser.department)}
+                className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/15 text-xs font-mono text-[#DEC07A]"
+              >
+                {currentUser.username} →
+              </Link>
+            ) : (
+              <span className="text-xs font-mono text-[#C5CCB8]">APS NMC</span>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Centered 4 Separate Cards */}
       <main className="flex-1 flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-5xl space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C2118]">
-              Choose a Portal
-            </h1>
-            <span className="text-xs text-[#6F7568]">
-              Fictional demo data · Proposed by Ayaan Shahbaz
-            </span>
+        <div className="w-full max-w-5xl space-y-5">
+          <div className="flex items-center justify-between">
+            <h1 className="font-serif text-xl font-semibold text-[#1C2118]">Internal Portals</h1>
+            <span className="text-xs font-mono text-[#5E6458]">PKT (UTC+5)</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {portals.map((portal) => {
               const Icon = portal.icon;
               return (
                 <Link
                   key={portal.title}
                   to={portal.to}
-                  className={`group bg-white rounded-2xl border border-[#E2DAC9] border-t-4 ${portal.accentTop} p-6 sm:p-7 shadow-xs hover:shadow-md hover:border-[#CFC5B0] transition-[box-shadow,border-color] duration-150 flex flex-col justify-between gap-6`}
+                  className={`group bg-white rounded-md border border-[#E2DAC9] ${portal.borderAccent} p-5 hover:border-[#B9AE96] transition-colors flex flex-col justify-between gap-5`}
                 >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div
-                        className={`w-11 h-11 rounded-xl flex items-center justify-center ${portal.iconBg}`}
-                      >
-                        <Icon className="w-5 h-5" strokeWidth={1.75} />
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full font-mono text-xs font-medium tabular-nums ${portal.metaStyle}`}
-                      >
-                        {portal.meta}
-                      </span>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-9 h-9 rounded border border-[#E2DAC9] bg-[#F6F3EB] flex items-center justify-center text-[#222B15]">
+                      <Icon className="w-4 h-4" strokeWidth={1.75} />
                     </div>
-
-                    <div>
-                      <h2 className="font-serif text-xl font-semibold text-[#1C2118]">
-                        {portal.title}
-                      </h2>
-                      <p className="text-sm text-[#5E6458] mt-1.5 leading-relaxed">
-                        {portal.description}
-                      </p>
-                    </div>
+                    <span className="text-[11px] font-mono text-[#5E6458]">{portal.meta}</span>
                   </div>
 
-                  <div className="pt-4 border-t border-[#EFE9DC] flex items-center justify-between text-sm font-medium text-[#222B15] group-hover:text-[#364620]">
-                    <span>{portal.cta}</span>
-                    <ArrowRight
-                      className="w-4 h-4 text-[#8C8470] group-hover:text-[#222B15] group-hover:translate-x-1 transition-[transform,color] duration-150"
-                      strokeWidth={1.75}
-                    />
+                  <div className="flex items-center justify-between pt-2 border-t border-[#F0EAE0]">
+                    <span className="font-serif text-base font-semibold text-[#1C2118]">
+                      {portal.title}
+                    </span>
+                    <ArrowRight className="w-4 h-4 text-[#5E6458] group-hover:text-[#1C2118] group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </Link>
               );

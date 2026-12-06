@@ -1,34 +1,91 @@
-export type UserRole = 'dgi' | 'hr' | 'finance';
-
-export interface AuthUser {
-  role: UserRole;
-  name: string;
-  title: string;
-  username: string;
-}
+export type UserRole = 'dgi' | 'president' | 'vp' | 'hr' | 'finance' | 'director';
 
 export type DepartmentName =
-  | 'HR & Outreach'
-  | 'Finance & Registrations'
   | 'Media & IT'
   | 'Marketing & Socials'
-  | 'Logistics & Admin'
-  | 'Secretariat';
+  | 'HR & Outreach'
+  | 'Finance & Registrations'
+  | 'Logistics & Security';
+
+export type UnitName = 'Executive Council' | DepartmentName;
+
+export const ALL_UNITS: UnitName[] = [
+  'Executive Council',
+  'Media & IT',
+  'Marketing & Socials',
+  'HR & Outreach',
+  'Finance & Registrations',
+  'Logistics & Security',
+];
+
+export const REPORTING_DEPARTMENTS: DepartmentName[] = [
+  'Media & IT',
+  'Marketing & Socials',
+  'HR & Outreach',
+  'Finance & Registrations',
+  'Logistics & Security',
+];
+
+export type DepartmentSlug = 'media' | 'marketing' | 'hr' | 'finance' | 'logistics';
+
+export const DEPT_SLUG_TO_NAME: Record<DepartmentSlug, DepartmentName> = {
+  media: 'Media & IT',
+  marketing: 'Marketing & Socials',
+  hr: 'HR & Outreach',
+  finance: 'Finance & Registrations',
+  logistics: 'Logistics & Security',
+};
+
+export const DEPT_NAME_TO_SLUG: Record<DepartmentName, DepartmentSlug> = {
+  'Media & IT': 'media',
+  'Marketing & Socials': 'marketing',
+  'HR & Outreach': 'hr',
+  'Finance & Registrations': 'finance',
+  'Logistics & Security': 'logistics',
+};
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  department: UnitName | null;
+}
 
 export interface TeamMember {
   id: string;
   fullName: string;
-  department: DepartmentName;
-  designation: string;
-  contact: string;
-  joiningDate: string; // YYYY-MM-DD
-  email: string;
+  roleTitle: string;
+  department: UnitName;
+  phone: string;
+  isActive: boolean;
+  createdAt: string;
 }
 
-export type AttendanceStatus = 'Present' | 'Absent' | 'Leave';
+export type AttendanceStatus = 'Present' | 'Absent' | 'Late';
+
+export interface AttendanceRecord {
+  id: string;
+  memberId: string;
+  department: UnitName;
+  attendanceDate: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  markedBy: string | null;
+  updatedAt: string;
+}
 
 // Map of date (YYYY-MM-DD) -> { [memberId]: AttendanceStatus }
 export type AttendanceRecords = Record<string, Record<string, AttendanceStatus>>;
+
+export interface DailyReport {
+  id: string;
+  department: DepartmentName;
+  reportDate: string; // YYYY-MM-DD
+  summary: string;
+  blockers: string | null;
+  submittedBy: string | null;
+  updatedAt: string;
+}
 
 export type OutreachStatus =
   | 'Not Contacted'
@@ -59,7 +116,7 @@ export interface IssuedItem {
   itemName: string;
   category: string;
   quantity: number;
-  issuedToDepartment: DepartmentName;
+  issuedToDepartment: UnitName;
   recipientName: string;
   issuedBy: string;
   issueDate: string; // YYYY-MM-DD
@@ -78,10 +135,10 @@ export type RequestType = 'Printing & Documents' | 'Departmental Support';
 export interface DepartmentalRequest {
   id: string;
   type: RequestType;
-  requestingDepartment: DepartmentName;
+  requestingDepartment: UnitName;
   requestedBy: string;
   description: string;
-  quantity?: number;
+  quantity?: number | null;
   submissionDate: string; // YYYY-MM-DD
   assignedPerson: string;
   instructions: string;
@@ -101,14 +158,15 @@ export interface StudentRegistration {
   registrationDate: string; // YYYY-MM-DD
   status: RegistrationStatus;
   paymentStatus: PaymentStatus;
-  receiptNumber?: string;
-  paidAt?: string;
-  registrationNumber?: string; // e.g. MUN8-2026-001
-  cardImageUrl: string;
+  receiptNumber?: string | null;
+  paidAt?: string | null;
+  registrationNumber?: string | null; // e.g. MUN8-2026-001
+  cardStoragePath: string;
+  cardImageUrl?: string; // signed URL when resolved
   cardFileName: string;
-  reviewedBy?: string;
-  reviewedAt?: string;
-  reviewNote?: string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
 }
 
 export interface DuplicateAttempt {
@@ -119,15 +177,15 @@ export interface DuplicateAttempt {
   attemptedAt: string;
 }
 
-export type ActivityCategory = 'attendance' | 'registration' | 'outreach' | 'resource' | 'request' | 'alert';
-
-export interface ActivityLogItem {
+export interface AuditLogItem {
   id: string;
-  timestamp: string;
-  actor: string;
-  department: string;
-  action: string;
-  category: ActivityCategory;
+  tableName: string;
+  recordId: string;
+  action: 'INSERT' | 'UPDATE' | 'DELETE';
+  oldData: Record<string, unknown> | null;
+  newData: Record<string, unknown> | null;
+  changedBy: string | null;
+  changedAt: string;
 }
 
 export interface ConsecutiveAbsenceInfo {
@@ -135,4 +193,3 @@ export interface ConsecutiveAbsenceInfo {
   consecutiveAbsences: number;
   absentDates: string[];
 }
-

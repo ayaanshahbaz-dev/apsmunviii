@@ -13,7 +13,7 @@ const OUTREACH_STATUSES: OutreachStatus[] = [
 ];
 
 export const OutreachTrackerSection: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
-  const { outreach, addOutreachRecord, updateOutreachStatus } = useApp();
+  const { outreach, addOutreachRecord, updateOutreachRecord } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -123,7 +123,9 @@ export const OutreachTrackerSection: React.FC<{ readOnly?: boolean }> = ({ readO
                       <select
                         value={rec.status}
                         onChange={(e) =>
-                          updateOutreachStatus(rec.id, e.target.value as OutreachStatus)
+                          void updateOutreachRecord(rec.id, {
+                            status: e.target.value as OutreachStatus,
+                          })
                         }
                         className="px-2.5 py-1 rounded-lg border border-[#D8CEB6] bg-[#FCF9F2] text-xs font-semibold cursor-pointer"
                       >

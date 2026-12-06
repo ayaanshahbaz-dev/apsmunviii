@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, Search, Sparkles, Upload } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, type PublicStatusResult } from '../context/AppContext';
 import { generateDemoStudentCard } from '../utils/idCardGenerator';
 import { StatusBadge } from '../components/StatusBadge';
-import type { StudentRegistration } from '../types';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const INSTITUTION = 'APS NMC';
 
 export const PublicRegistrationPage: React.FC = () => {
-  const { registrations, submitPublicRegistration } = useApp();
+  const { submitPublicRegistration, lookupRegistrationStatus } = useApp();
 
   const [mode, setMode] = useState<'register' | 'status'>('register');
 
@@ -20,15 +19,18 @@ export const PublicRegistrationPage: React.FC = () => {
   const [contactNumber, setContactNumber] = useState('');
   const [studentClass, setStudentClass] = useState('');
   const [studentId, setStudentId] = useState('');
+  const [cardFile, setCardFile] = useState<File | null>(null);
   const [cardImageUrl, setCardImageUrl] = useState('');
   const [cardFileName, setCardFileName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [submittedReg, setSubmittedReg] = useState<StudentRegistration | null>(null);
+  const [submittedReg, setSubmittedReg] = useState<PublicStatusResult | null>(null);
 
   // Status lookup state
   const [lookupId, setLookupId] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupAttempted, setLookupAttempted] = useState(false);
-  const [foundReg, setFoundReg] = useState<StudentRegistration | null>(null);
+  const [foundReg, setFoundReg] = useState<PublicStatusResult | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
@@ -42,6 +44,7 @@ export const PublicRegistrationPage: React.FC = () => {
       setError('Image must be under 5 MB.');
       return;
     }
+    setCardFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -54,6 +57,7 @@ export const PublicRegistrationPage: React.FC = () => {
 
   const handleGenerateSampleCard = () => {
     setError(null);
+    setCardFile(null);
     const sampleUrl = generateDemoStudentCard({
       fullName: fullName.trim() || 'Sample Student',
       studentId: studentId.trim() || 'NMC-2026-999',
@@ -82,24 +86,27 @@ export const PublicRegistrationPage: React.FC = () => {
     setCardFileName('duplicate_test.svg');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (!cardImageUrl) {
+    if (!cardImageUrl && !cardFile) {
       setError('Please upload your student card or click "Use Demo Card".');
       return;
     }
 
-    const result = submitPublicRegistration({
+    setSubmitting(true);
+    const result = await submitPublicRegistration({
       fullName,
       studentId,
       institution: INSTITUTION,
       studentClass,
       contactNumber,
-      cardImageUrl,
+      cardFile,
+      cardDataUrl: cardImageUrl,
       cardFileName,
     });
+    setSubmitting(false);
 
     if (!result.ok) {
       setError(result.error || 'Duplicate Student ID.');
@@ -114,22 +121,19 @@ export const PublicRegistrationPage: React.FC = () => {
     setContactNumber('');
     setStudentClass('');
     setStudentId('');
+    setCardFile(null);
     setCardImageUrl('');
     setCardFileName('');
     setError(null);
     setSubmittedReg(null);
   };
 
-  const handleStatusSearch = (e: React.FormEvent) => {
+  const handleStatusSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const q = lookupId.trim().toLowerCase();
-    const match =
-      registrations.find(
-        (r) =>
-          r.studentId.trim().toLowerCase() === q ||
-          (r.registrationNumber && r.registrationNumber.trim().toLowerCase() === q)
-      ) || null;
-    setFoundReg(match);
+    setLookupLoading(true);
+    const res = await lookupRegistrationStatus(lookupId);
+    setLookupLoading(false);
+    setFoundReg(res.result ?? null);
     setLookupAttempted(true);
   };
 
@@ -201,33 +205,12 @@ export const PublicRegistrationPage: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-sm font-semibold cursor-pointer"
+                  disabled={lookupLoading}
+                  className="px-4 py-2.5 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  Check
+                  {lookupLoading ? 'Checking...' : 'Check'}
                 </button>
               </form>
-
-              <div className="flex flex-wrap gap-2 text-xs text-[#6F7568]">
-                <span>Try demo IDs:</span>
-                {['NMC-2026-101', 'NMC-2026-112', 'NMC-2026-140'].map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => {
-                      setLookupId(sample);
-                      const m =
-                        registrations.find(
-                          (r) => r.studentId.toLowerCase() === sample.toLowerCase()
-                        ) || null;
-                      setFoundReg(m);
-                      setLookupAttempted(true);
-                    }}
-                    className="font-mono text-[#364620] hover:underline cursor-pointer"
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
 
               {lookupAttempted && !foundReg && (
                 <div className="p-4 rounded-xl bg-[#FBF0F0] border border-[#8C2327]/25 text-xs text-[#8C2327]">
@@ -472,9 +455,10 @@ export const PublicRegistrationPage: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  disabled={submitting}
+                  className="w-full py-2.5 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Submit Registration
+                  {submitting ? 'Submitting...' : 'Submit Registration'}
                 </button>
               </form>
             </div>

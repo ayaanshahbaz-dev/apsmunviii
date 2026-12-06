@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, X, RotateCcw, Home } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, Menu, X, RefreshCw, Home, ArrowLeftRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export interface NavItem {
@@ -19,6 +19,7 @@ interface AppShellProps {
   activeTab: string;
   onTabChange: (id: string) => void;
   readOnly?: boolean;
+  headerActions?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -30,21 +31,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onTabChange,
   readOnly = false,
+  headerActions,
   children,
 }) => {
-  const { currentUser, logout, resetDemoData } = useApp();
+  const { currentUser, logout, refreshData, dataLoading } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
-  };
-
-  const handleReset = () => {
-    if (window.confirm('Reset all demo data back to initial sample records?')) {
-      resetDemoData();
-    }
   };
 
   const activeNavStyle =
@@ -55,25 +52,44 @@ export const AppShell: React.FC<AppShellProps> = ({
   const currentNavLabel =
     pageTitle || navItems.find((n) => n.id === activeTab)?.label || panelTitle;
 
+  const roleSwitcherLinks: Array<{ label: string; to: string }> = [];
+  if (currentUser?.role === 'hr') {
+    roleSwitcherLinks.push(
+      { label: 'HR Control', to: '/hr' },
+      { label: 'HR Dept Portal', to: '/dept/hr' }
+    );
+  } else if (currentUser?.role === 'finance') {
+    roleSwitcherLinks.push(
+      { label: 'Finance & Reg', to: '/finance' },
+      { label: 'Finance Dept Portal', to: '/dept/finance' }
+    );
+  } else if (currentUser?.role === 'dgi') {
+    roleSwitcherLinks.push(
+      { label: 'Command', to: '/command' },
+      { label: 'HR', to: '/hr' },
+      { label: 'Finance', to: '/finance' }
+    );
+  }
+
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#222B15] text-[#F4EFE2]">
       {/* Brand */}
-      <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
+      <div className="px-4 py-4 border-b border-white/10 flex items-center gap-3">
         <img
           src="/apsmun-logo.png"
-          alt="APSMUN VIII"
-          className="w-9 h-9 rounded-lg object-cover ring-1 ring-[#C9A457]/45 shrink-0"
+          alt="APS MUN VIII"
+          className="w-8 h-8 rounded object-cover ring-1 ring-[#C9A457]/45 shrink-0"
         />
         <div className="min-w-0">
-          <div className="font-serif text-base font-semibold text-white leading-tight">
+          <div className="font-serif text-sm font-semibold text-white leading-tight">
             APS MUN <span className="text-[#DEC07A]">VIII</span>
           </div>
-          <div className="text-xs text-[#AEB6A2] truncate">{panelTitle}</div>
+          <div className="text-[11px] text-[#AEB6A2] truncate">{panelTitle}</div>
         </div>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -83,7 +99,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onTabChange(item.id);
                 setMobileOpen(false);
               }}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded text-xs font-medium transition-colors duration-150 cursor-pointer ${
                 isActive
                   ? activeNavStyle
                   : 'text-[#C8CEBE] hover:bg-white/6 hover:text-white border-l-2 border-transparent'
@@ -95,7 +111,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </span>
               {item.badge !== undefined && Number(item.badge) > 0 && (
                 <span
-                  className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded-md font-semibold ${
+                  className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded font-semibold ${
                     item.badgeVariant === 'crimson'
                       ? 'bg-[#8C2327] text-white'
                       : 'bg-[#C9A457]/20 text-[#DEC07A]'
@@ -110,21 +126,28 @@ export const AppShell: React.FC<AppShellProps> = ({
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t border-white/10 space-y-2.5">
+      <div className="p-3 border-t border-white/10 space-y-2">
         {currentUser && (
-          <div className="px-1 text-xs text-[#C7CEBC] truncate">{currentUser.name}</div>
+          <div className="px-1">
+            <div className="text-xs font-medium text-[#E8E4D8] truncate">
+              {currentUser.displayName}
+            </div>
+            <div className="text-[10px] font-mono text-[#9BA38E] truncate">
+              {currentUser.username} · {currentUser.role.toUpperCase()}
+            </div>
+          </div>
         )}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
           <Link
             to="/"
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[#E8E4D8] bg-white/8 hover:bg-white/14 transition-colors duration-150"
+            className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-xs font-medium text-[#E8E4D8] bg-white/8 hover:bg-white/14 transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
-            Home
+            Hub
           </Link>
           <button
-            onClick={handleLogout}
-            className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[#F5C5C7] bg-[#8C2327]/40 hover:bg-[#8C2327]/75 transition-colors duration-150 cursor-pointer"
+            onClick={() => void handleLogout()}
+            className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded text-xs font-medium text-[#E8E4D8] bg-white/8 hover:bg-[#8C2327] transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign out
@@ -135,55 +158,83 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F6F3EB]">
+    <div className="min-h-screen flex bg-[#F6F3EB] text-[#1C2118]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-56 shrink-0 sticky top-0 h-screen print:hidden">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 max-w-[82vw] h-full shadow-2xl">{sidebarContent}</div>
-          <div className="flex-1 bg-black/40" onClick={() => setMobileOpen(false)} />
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
+          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+          <div className="relative w-60 max-w-[80vw] h-full z-10">{sidebarContent}</div>
         </div>
       )}
 
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="bg-white border-b border-[#E2DAC9] px-5 sm:px-8 py-4 flex items-center justify-between gap-3 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="lg:hidden p-2 rounded-lg border border-[#E2DAC9] text-[#1C2118] cursor-pointer"
-              aria-label="Menu"
-            >
-              {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
-            <h1 className="font-serif text-xl font-semibold text-[#1C2118] truncate">
-              {currentNavLabel}
-            </h1>
-            {readOnly && (
-              <span className="px-2 py-0.5 rounded-md bg-[#F4F1E8] text-[#6F7568] text-xs font-medium">
-                Read-only
-              </span>
-            )}
-          </div>
+      {/* Main */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 bg-[#F6F3EB]/95 backdrop-blur-xs border-b border-[#E2DAC9] print:hidden">
+          <div className="px-4 sm:px-6 h-13 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className="lg:hidden p-1.5 rounded border border-[#E2DAC9] bg-white text-[#1C2118] cursor-pointer"
+                aria-label="Toggle navigation"
+              >
+                {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
+              <h1 className="font-serif text-base font-semibold text-[#1C2118] truncate">
+                {currentNavLabel}
+              </h1>
+              {readOnly && (
+                <span className="px-2 py-0.5 rounded border border-[#B89242]/50 bg-[#FBF6E8] text-[10px] font-mono uppercase tracking-wider font-semibold text-[#8F6E2A]">
+                  Read Only
+                </span>
+              )}
+            </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden sm:inline-block font-mono text-xs text-[#6F7568]">Demo</span>
-            <button
-              onClick={handleReset}
-              title="Reset demo data"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2DAC9] bg-white hover:bg-[#FAF8F3] text-xs font-medium text-[#5E6458] cursor-pointer transition-colors duration-150"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {roleSwitcherLinks.length > 0 && (
+                <div className="hidden sm:flex items-center gap-1 bg-white border border-[#E2DAC9] rounded p-0.5">
+                  <ArrowLeftRight className="w-3 h-3 text-[#5E6458] ml-1.5 mr-0.5" />
+                  {roleSwitcherLinks.map((link) => {
+                    const active = location.pathname === link.to;
+                    return (
+                      <Link
+                        key={link.to}
+                        to={link.to}
+                        className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[#222B15] text-white'
+                            : 'text-[#5E6458] hover:text-[#1C2118]'
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+
+              {headerActions}
+
+              <button
+                onClick={() => void refreshData()}
+                disabled={dataLoading}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium text-[#1C2118] bg-white border border-[#E2DAC9] hover:border-[#C5BA9F] transition-colors cursor-pointer disabled:opacity-50"
+                title="Refresh data"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Sync</span>
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-5 sm:p-8 max-w-6xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
+          {children}
+        </main>
       </div>
     </div>
   );

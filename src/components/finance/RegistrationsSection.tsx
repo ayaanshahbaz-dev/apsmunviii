@@ -12,6 +12,7 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
     approveRegistration,
     markPaymentReceived,
     rejectRegistration,
+    getStudentCardSignedUrl,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -20,6 +21,7 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
   const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState('');
   const [receiptNumber, setReceiptNumber] = useState('');
+  const [signedCardUrl, setSignedCardUrl] = useState<string | null>(null);
 
   const stats = useMemo(
     () => ({
@@ -55,6 +57,8 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
     setSelectedRegId(reg.id);
     setReviewNote(reg.reviewNote || '');
     setReceiptNumber(reg.receiptNumber || '');
+    setSignedCardUrl(null);
+    void getStudentCardSignedUrl(reg.cardStoragePath).then((url) => setSignedCardUrl(url));
   };
 
   const handleExportCsv = () => {
@@ -320,12 +324,16 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
                 )}
               </div>
 
-              <div className="rounded-xl border border-[#DFD5BE] bg-[#F8F4EA] p-2 flex items-center justify-center">
-                <img
-                  src={selectedReg.cardImageUrl}
-                  alt={selectedReg.fullName}
-                  className="w-full h-auto rounded-lg object-contain max-h-60"
-                />
+              <div className="rounded-xl border border-[#DFD5BE] bg-[#F8F4EA] p-2 flex items-center justify-center min-h-[160px]">
+                {signedCardUrl ? (
+                  <img
+                    src={signedCardUrl}
+                    alt={selectedReg.fullName}
+                    className="w-full h-auto rounded-lg object-contain max-h-60"
+                  />
+                ) : (
+                  <span className="text-xs font-mono text-[#5E6458]">Loading student ID...</span>
+                )}
               </div>
             </div>
 
@@ -351,7 +359,7 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
               {!readOnly && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={() => rejectRegistration(selectedReg.id, reviewNote)}
+                    onClick={() => void rejectRegistration(selectedReg.id, reviewNote)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#FBF0F0] hover:bg-[#8C2327] text-[#8C2327] hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <XCircle className="w-4 h-4" />
@@ -359,7 +367,7 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
                   </button>
                   {selectedReg.paymentStatus === 'Unpaid' && (
                     <button
-                      onClick={() => markPaymentReceived(selectedReg.id, receiptNumber)}
+                      onClick={() => void markPaymentReceived(selectedReg.id, receiptNumber)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#364620]/30 bg-[#EDF1E6] hover:bg-[#DCE4CF] text-[#364620] text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Banknote className="w-4 h-4" />
@@ -367,7 +375,14 @@ export const RegistrationsSection: React.FC<{ readOnly?: boolean }> = ({ readOnl
                     </button>
                   )}
                   <button
-                    onClick={() => approveRegistration(selectedReg.id, reviewNote, receiptNumber)}
+                    onClick={() => {
+                      void (async () => {
+                        if (selectedReg.paymentStatus === 'Unpaid') {
+                          await markPaymentReceived(selectedReg.id, receiptNumber);
+                        }
+                        await approveRegistration(selectedReg.id, reviewNote);
+                      })();
+                    }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#364620] hover:bg-[#222B15] text-white text-xs font-semibold cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />

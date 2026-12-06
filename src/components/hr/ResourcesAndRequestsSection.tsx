@@ -1,17 +1,10 @@
 import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import type { DepartmentName, ItemStatus, RequestStatus, RequestType } from '../../types';
+import { ALL_UNITS, type ItemStatus, type RequestStatus, type RequestType, type UnitName } from '../../types';
 import { StatusBadge } from '../StatusBadge';
 
-const DEPARTMENTS: DepartmentName[] = [
-  'HR & Outreach',
-  'Finance & Registrations',
-  'Media & IT',
-  'Marketing & Socials',
-  'Logistics & Admin',
-  'Secretariat',
-];
+const DEPARTMENTS: UnitName[] = ALL_UNITS;
 
 const ITEM_STATUSES: ItemStatus[] = [
   'Issued',
@@ -50,11 +43,11 @@ export const ResourcesAndRequestsSection: React.FC<{
   const [itemName, setItemName] = useState('');
   const [category, setCategory] = useState('Stationery');
   const [quantity, setQuantity] = useState(10);
-  const [issuedToDepartment, setIssuedToDepartment] = useState<DepartmentName>('Media & IT');
+  const [issuedToDepartment, setIssuedToDepartment] = useState<UnitName>('Media & IT');
   const [recipientName, setRecipientName] = useState('');
 
   const [reqType, setReqType] = useState<RequestType>('Printing & Documents');
-  const [reqDept, setReqDept] = useState<DepartmentName>('Media & IT');
+  const [reqDept, setReqDept] = useState<UnitName>('Media & IT');
   const [reqBy, setReqBy] = useState('');
   const [reqDesc, setReqDesc] = useState('');
   const [reqQty, setReqQty] = useState(1);
@@ -62,13 +55,12 @@ export const ResourcesAndRequestsSection: React.FC<{
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim() || !recipientName.trim()) return;
-    addIssuedItem({
+    void addIssuedItem({
       itemName: itemName.trim(),
       category,
       quantity: Number(quantity) || 1,
       issuedToDepartment,
       recipientName: recipientName.trim(),
-      issuedBy: currentUser?.name || 'Hamza Siddiqui',
       issueDate: new Date().toISOString().slice(0, 10),
       status: 'Issued',
     });
@@ -80,16 +72,14 @@ export const ResourcesAndRequestsSection: React.FC<{
   const handleAddRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reqDesc.trim() || !reqBy.trim()) return;
-    addDepartmentalRequest({
+    void addDepartmentalRequest({
       type: reqType,
       requestingDepartment: reqDept,
       requestedBy: reqBy.trim(),
       description: reqDesc.trim(),
       quantity: Number(reqQty) || 1,
-      submissionDate: new Date().toISOString().slice(0, 10),
-      assignedPerson: currentUser?.name || 'Hamza Siddiqui',
+      assignedPerson: currentUser?.displayName || 'HR & Outreach',
       instructions: '',
-      status: 'Pending',
     });
     setReqBy('');
     setReqDesc('');
@@ -201,7 +191,7 @@ export const ResourcesAndRequestsSection: React.FC<{
                 <div className="grid grid-cols-2 gap-3">
                   <select
                     value={issuedToDepartment}
-                    onChange={(e) => setIssuedToDepartment(e.target.value as DepartmentName)}
+                    onChange={(e) => setIssuedToDepartment(e.target.value as UnitName)}
                     className="w-full px-3 py-2 rounded-lg border border-[#D8CEB6] bg-[#FCF9F2]"
                   >
                     {DEPARTMENTS.map((d) => (
@@ -348,7 +338,7 @@ export const ResourcesAndRequestsSection: React.FC<{
                 </select>
                 <select
                   value={reqDept}
-                  onChange={(e) => setReqDept(e.target.value as DepartmentName)}
+                  onChange={(e) => setReqDept(e.target.value as UnitName)}
                   className="w-full px-3 py-2 rounded-lg border border-[#D8CEB6] bg-[#FCF9F2]"
                 >
                   {DEPARTMENTS.map((d) => (
